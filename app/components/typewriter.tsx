@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useReducer } from "react";
 
 const ENTRIES = [
   "software engineering.",
@@ -10,53 +10,62 @@ const ENTRIES = [
   "UI/UX design.",
 ];
 
-const TYPE_SPEED = 80;
-const DELETE_SPEED = 40;
-const PAUSE_AFTER_TYPE = 2000;
-const PAUSE_AFTER_DELETE = 400;
+// One tick per DELAYS[phase]: typing -> holding -> deleting -> waiting -> typing (next word).
+type Phase = "typing" | "holding" | "deleting" | "waiting";
+
+interface State {
+  phase: Phase;
+  entryIndex: number;
+  text: string;
+}
+
+const DELAYS: Record<Phase, number> = {
+  typing: 80, // per character typed
+  holding: 2000, // full word shown
+  deleting: 40, // per character deleted
+  waiting: 400, // empty, before next word
+};
+
+function tick(state: State): State {
+  const entry = ENTRIES[state.entryIndex];
+  switch (state.phase) {
+    case "typing": {
+      const text = entry.slice(0, state.text.length + 1);
+      return { ...state, text, phase: text.length === entry.length ? "holding" : "typing" };
+    }
+    case "holding":
+      return { ...state, phase: "deleting" };
+    case "deleting": {
+      const text = state.text.slice(0, -1);
+      return { ...state, text, phase: text.length === 0 ? "waiting" : "deleting" };
+    }
+    case "waiting":
+      return { phase: "typing", entryIndex: (state.entryIndex + 1) % ENTRIES.length, text: "" };
+  }
+}
+
+const INITIAL_STATE: State = { phase: "typing", entryIndex: 0, text: "" };
 
 export default function Typewriter() {
-  const [entryIndex, setEntryIndex] = useState(0);
-  const [displayText, setDisplayText] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const currentEntry = ENTRIES[entryIndex];
+  const [state, dispatch] = useReducer(tick, INITIAL_STATE);
 
   useEffect(() => {
-    const delay = isDeleting
-      ? (displayText.length > 0 ? DELETE_SPEED : PAUSE_AFTER_DELETE)
-      : (displayText.length < currentEntry.length ? TYPE_SPEED : PAUSE_AFTER_TYPE);
-
-    const timeout = setTimeout(() => {
-      if (!isDeleting) {
-        if (displayText.length < currentEntry.length) {
-          setDisplayText(currentEntry.slice(0, displayText.length + 1));
-        } else {
-          setIsDeleting(true);
-        }
-      } else {
-        if (displayText.length > 0) {
-          setDisplayText(displayText.slice(0, -1));
-        } else {
-          setIsDeleting(false);
-          setEntryIndex((prev) => (prev + 1) % ENTRIES.length);
-        }
-      }
-    }, delay);
-
+    const timeout = setTimeout(dispatch, DELAYS[state.phase]);
     return () => clearTimeout(timeout);
-  }, [displayText, isDeleting, currentEntry]);
+  }, [state]);
 
   return (
-    <div className="text-center">
+    <div className="text-center" data-phase={state.phase}>
       <p
         className="text-xl font-semibold"
         style={{ color: "var(--text-primary)" }}
       >
-        I am passionate about...
+        I am passionate about…
       </p>
-      <p className="text-xl font-semibold typewriter-gradient mt-1.5">
-        {displayText}
+      {/* Screen readers get the full list once instead of every keystroke. */}
+      <p className="sr-only">{ENTRIES.join(" ")}</p>
+      <p className="text-xl font-semibold typewriter-gradient mt-1.5" aria-hidden>
+        {state.text}
         <span className="typewriter-cursor">|</span>
       </p>
     </div>

@@ -13,6 +13,16 @@ interface ContributionData {
   contributions: ContributionDay[];
 }
 
+// Fetch state machine: loading -> ready | error. Each state renders its own view.
+type FetchState =
+  | { status: "loading" }
+  | { status: "ready"; data: ContributionData }
+  | { status: "error" };
+
+const GITHUB_USER = "Ethjin8";
+const GITHUB_PROFILE = `https://github.com/${GITHUB_USER}`;
+const CONTRIBUTIONS_API = `https://github-contributions-api.jogruber.de/v4/${GITHUB_USER}?y=last`;
+
 const LEVEL_COLORS = [
   "var(--shadow-dark)",
   "#8BB8E8",
@@ -22,6 +32,35 @@ const LEVEL_COLORS = [
 ];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function isContributionData(d: unknown): d is ContributionData {
+  const data = d as ContributionData | null;
+  return Array.isArray(data?.contributions) && typeof data?.total?.lastYear === "number";
+}
+
+function useContributions(): FetchState {
+  const [state, setState] = useState<FetchState>({ status: "loading" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(CONTRIBUTIONS_API, { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((data: unknown) => {
+        if (!isContributionData(data)) throw new Error("Unexpected response");
+        setState({ status: "ready", data });
+      })
+      .catch(() => {
+        // Unmount aborts are not failures.
+        if (!controller.signal.aborted) setState({ status: "error" });
+      });
+    return () => controller.abort();
+  }, []);
+
+  return state;
+}
 
 function buildWeeks(contributions: ContributionDay[]) {
   const weeks: ContributionDay[][] = [];
@@ -55,29 +94,38 @@ function getMonthLabels(weeks: ContributionDay[][]) {
 }
 
 export default function GitHubGraph() {
-  const [data, setData] = useState<ContributionData | null>(null);
+  const state = useContributions();
   const [hoveredDay, setHoveredDay] = useState<ContributionDay | null>(null);
 
-  useEffect(() => {
-    fetch("https://github-contributions-api.jogruber.de/v4/Ethjin8?y=last")
-      .then((r) => r.json())
-      .then((d) => setData(d))
-      .catch(() => {});
-  }, []);
-
-  if (!data) {
+  if (state.status !== "ready") {
     return (
-      <div className="neu-raised rounded-2xl px-4 py-2.5 w-full h-full flex items-center justify-center">
+      <div
+        data-status={state.status}
+        className="neu-raised rounded-2xl px-4 py-2.5 w-full h-full flex flex-col items-center justify-center gap-1.5"
+      >
         <div
           className="text-[9px] tracking-wider uppercase"
           style={{ color: "var(--text-secondary)" }}
+          role={state.status === "error" ? "status" : undefined}
         >
-          Loading contributions...
+          {state.status === "loading" ? "Loading contributions…" : "Couldn’t load contributions"}
         </div>
+        {state.status === "error" && (
+          <a
+            href={GITHUB_PROFILE}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[10px] font-semibold underline"
+            style={{ color: "var(--ucla-blue)" }}
+          >
+            View on GitHub
+          </a>
+        )}
       </div>
     );
   }
 
+  const { data } = state;
   const weeks = buildWeeks(data.contributions);
   const monthLabels = getMonthLabels(weeks);
   const cellSize = 9;
@@ -89,7 +137,7 @@ export default function GitHubGraph() {
   const svgHeight = 7 * step + labelOffsetY;
 
   return (
-    <div className="neu-raised rounded-2xl px-4 py-2.5 w-full h-full flex flex-col">
+    <div data-status="ready" className="neu-raised rounded-2xl px-4 py-2.5 w-full h-full flex flex-col">
       <div className="flex items-baseline justify-between mb-1">
         <h3
           className="text-xs font-display font-bold tracking-[0.2em] uppercase"
@@ -108,7 +156,7 @@ export default function GitHubGraph() {
       <div className="flex-1 flex items-center justify-center overflow-hidden">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-          className="h-full w-auto block max-[1439px]:h-auto max-[1439px]:w-full"
+          className="h-full w-auto block not-desk:h-auto not-desk:w-full"
         >
           {monthLabels.map((m) => (
             <text
