@@ -3,6 +3,10 @@
 import { useState } from "react";
 import Image from "next/image";
 
+// Photos are 100x130 at most, shrinking with the fan area's height (cqh) to stay inside the card.
+// The side photos' offset shrinks in proportion (60/130 of the photo height).
+const FAN_OFFSET = "min(60px, 41.5cqh)";
+
 const interests = [
   { id: "basketball", imageSrc: "/images/homepage/curry.jpg" },
   { id: "badminton", imageSrc: "/images/homepage/LCW-jump-smash-1-scaled.jpg" },
@@ -34,13 +38,13 @@ export default function CurrentlyInto() {
       filter: "none",
     },
     left: {
-      transform: "translateX(-60px) scale(0.8) rotate(-6deg)",
+      transform: `translateX(calc(-1 * ${FAN_OFFSET})) scale(0.8) rotate(-6deg)`,
       zIndex: 1,
       opacity: 0.5,
       filter: "brightness(0.7)",
     },
     right: {
-      transform: "translateX(60px) scale(0.8) rotate(6deg)",
+      transform: `translateX(${FAN_OFFSET}) scale(0.8) rotate(6deg)`,
       zIndex: 1,
       opacity: 0.5,
       filter: "brightness(0.7)",
@@ -48,14 +52,15 @@ export default function CurrentlyInto() {
   };
 
   return (
-    <div className="neu-raised rounded-3xl px-5 pt-3 pb-2 w-full h-full min-[1440px]:w-[300px] flex flex-col">
+    <div className="neu-raised rounded-3xl px-5 pt-3 pb-2 w-full h-full flex flex-col">
       <h3
         className="text-xs font-display font-bold tracking-[0.2em] uppercase mb-1 text-center"
         style={{ color: "var(--ucla-blue)" }}
       >
         Currently Into…
       </h3>
-      <div className="relative min-h-[140px] flex-1 flex items-center justify-center">
+      {/* Size container: on the desktop grid the card can be short, so the photos scale to its height. */}
+      <div className="relative min-h-[140px] desk:min-h-0 flex-1 flex items-center justify-center [container-type:size]">
         {interests.map((item, i) => {
           const pos = getPosition(i);
           return (
@@ -64,7 +69,7 @@ export default function CurrentlyInto() {
               onClick={() => setActiveIndex(i)}
               onMouseEnter={() => setHoveredIndex(i)}
               onMouseLeave={() => setHoveredIndex(null)}
-              className="interest-card absolute w-[100px] h-[130px] rounded-xl overflow-hidden border-0 p-0 bg-transparent"
+              className="interest-card absolute w-[min(100px,69cqh)] h-[min(130px,90cqh)] rounded-xl overflow-hidden border-0 p-0 bg-transparent"
               style={{
                 ...positionStyles[pos === "front" && hoveredIndex === i ? "frontHover" : pos],
                 transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",

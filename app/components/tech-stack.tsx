@@ -47,14 +47,14 @@ const techStack: TechItem[] = [
 
 export default function TechStack() {
   return (
-    <div className="neu-raised rounded-3xl p-4 w-full min-[1440px]:w-[180px] min-[1440px]:h-full min-[1440px]:flex min-[1440px]:flex-col">
+    <div className="neu-raised rounded-3xl p-4 w-full desk:h-full desk:flex desk:flex-col">
       <h3
         className="text-xs font-display font-bold tracking-[0.2em] uppercase mb-3 text-center shrink-0"
         style={{ color: "var(--ucla-blue)" }}
       >
         Tech Stack
       </h3>
-      <div className="grid grid-cols-4 min-[640px]:grid-cols-8 min-[1440px]:grid-cols-2 gap-2 min-[1440px]:flex-1 min-[1440px]:grid-rows-8">
+      <div className="grid grid-cols-4 min-[640px]:grid-cols-8 desk:grid-cols-2 gap-2 desk:flex-1 desk:grid-rows-8">
         {techStack.map((tech) => (
           <div
             key={tech.name}
