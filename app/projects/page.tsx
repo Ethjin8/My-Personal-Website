@@ -1,36 +1,68 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { FaGithub } from "react-icons/fa";
 import { SiDevpost } from "react-icons/si";
-import { FiExternalLink } from "react-icons/fi";
+import { FiExternalLink, FiFileText } from "react-icons/fi";
 
 interface ProjectLink {
   label: string;
   href: string;
-  icon: "github" | "devpost" | "site";
+  icon: "github" | "devpost" | "site" | "paper";
 }
 
 interface Project {
   name: string;
   caption: string;
-  screenshot?: string;
-  imgWidth?: number;
-  imgHeight?: number;
+  /** Omit until there's a screenshot: the project's name stands in. */
+  screenshot?: { src: string; width: number; height: number };
   description: string;
   techStack: string[];
   bullets: string[];
   links: ProjectLink[];
 }
 
+// Resume projects first (public/resume.pdf order), then the rest. Never drop projects just because the resume omits them.
 const projects: Project[] = [
+  {
+    name: "GALAXI",
+    caption: "ML platform for materials science",
+    screenshot: { src: "/images/homepage/galaxi-xrd.png", width: 2574, height: 1197 },
+    description:
+      "An AI platform that helps materials scientists analyze novel substances, cutting X-ray diffraction analysis from ~2 hours to 1 minute. Co-authored the corresponding research paper.",
+    techStack: ["React", "FastAPI", "SQLite", "Docker", "Cloudflare"],
+    bullets: [
+      "Inference across 64,000+ pre-trained neural networks, reducing analysis from ~2 hours to 1 minute",
+      "Dynamic FastAPI backend with an LRU cache for model selection, cutting loading times by ~99.9%",
+      "Dockerized full stack on lab servers, exposed via Cloudflare Tunnel to 300+ active users",
+    ],
+    links: [
+      { label: "Live Site", href: "https://galaxi-xrd.com/", icon: "site" },
+      { label: "Paper", href: "https://arxiv.org/abs/2609.06908", icon: "paper" },
+    ],
+  },
+  {
+    name: "Rewind",
+    caption: "Film & TV backlog tracker",
+    screenshot: { src: "/images/projects/rewind.png", width: 2574, height: 1265 },
+    description:
+      "A full-stack film/TV backlog app with TMDB discovery and streaming provider availability, built for UCLA's Software Construction course.",
+    techStack: ["React", "Express.js", "MySQL", "TMDB"],
+    bullets: [
+      "Led a team of 4 developers building TMDB discovery and streaming availability",
+      "4-table MySQL schema and 29 REST API endpoints for backlog CRUD, auth, and streaming services",
+      "End-to-end JWT auth with hashing, access/refresh token rotation, and route protection middleware",
+    ],
+    links: [
+      { label: "GitHub", href: "https://github.com/Ethjin8/Rewind", icon: "github" },
+    ],
+  },
+  // Below: projects not on the current resume, kept on the site.
   {
     name: "Inner Circle",
     caption: "Agentic relationship management system",
-    screenshot: "/images/projects/inner-circle.png",
-    imgWidth: 3022,
-    imgHeight: 1500,
+    screenshot: { src: "/images/projects/inner-circle.png", width: 3022, height: 1500 },
     description:
       "An AI-powered relationship manager visualized as a constellation graph — store contacts as nodes, reach out via email and calendar automation.",
     techStack: ["React", "Vite", "Firebase", "Voyage AI", "Claude API"],
@@ -48,9 +80,7 @@ const projects: Project[] = [
   {
     name: "LegalEase",
     caption: "AI legal document assistant with voice",
-    screenshot: "/images/projects/legalease.png",
-    imgWidth: 3022,
-    imgHeight: 1500,
+    screenshot: { src: "/images/projects/legalease.png", width: 3022, height: 1500 },
     description:
       "A legal document assistant that explains content through real-time voice conversations and chat, supporting 42 languages and 3 reading levels.",
     techStack: ["Next.js", "Tailwind", "Supabase", "Gemini Live"],
@@ -62,41 +92,6 @@ const projects: Project[] = [
     links: [
       { label: "GitHub", href: "https://github.com/Ethjin8/LegalEase", icon: "github" },
       { label: "Live Site", href: "https://trylegalease.vercel.app", icon: "site" },
-    ],
-  },
-  {
-    name: "Cartelligence",
-    caption: "AI-powered grocery shopping assistant",
-    screenshot: "/images/projects/cartelligence_screenshot.png",
-    imgWidth: 1637,
-    imgHeight: 1235,
-    description:
-      "A full-stack grocery assistant powered by Google Gemini — personalized recipes, budget alternatives, and nutritional analysis.",
-    techStack: ["Flask", "Python", "Bootstrap", "SQLAlchemy", "Gemini"],
-    bullets: [
-      "Personalized recipe generation with 3–4 budget alternatives based on dietary restrictions",
-      "Nutrition analysis dashboard backed by SQLite with cascading list-item management",
-    ],
-    links: [
-      { label: "GitHub", href: "https://github.com/alephnull07/Cartelligence", icon: "github" },
-    ],
-  },
-  {
-    name: "ClassTime",
-    caption: "Student productivity & time-tracking app",
-    screenshot: "/images/projects/classtime_screenshot.png",
-    imgWidth: 455,
-    imgHeight: 889,
-    description:
-      "A mobile app designed to bolster student productivity with comprehensive tools for managing assignments and deadlines.",
-    techStack: ["Flutter", "Dart", "C++", "Firebase"],
-    bullets: [
-      "Schedule view with Today, Future, and Past sections plus quick-add",
-      "Assignment tracking with due dates, completion status, and search/filter",
-      "Real-time sync across devices via Firebase",
-    ],
-    links: [
-      { label: "GitHub", href: "https://github.com/Ethjin8/ClassTime", icon: "github" },
     ],
   },
 ];
@@ -139,33 +134,54 @@ function LinkIcon({ type, size = 20 }: { type: ProjectLink["icon"]; size?: numbe
       return <SiDevpost size={size} />;
     case "site":
       return <FiExternalLink size={size} />;
+    case "paper":
+      return <FiFileText size={size} />;
   }
 }
 
-function useCanHover() {
-  const [canHover, setCanHover] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(hover: hover)");
-    setCanHover(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setCanHover(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
-  return canHover;
+const HOVER_QUERY = "(hover: hover)";
+
+function subscribeHover(onChange: () => void) {
+  const mq = window.matchMedia(HOVER_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
 }
 
+/** True on pointer devices that can hover. Correct from the first client render after hydration. */
+function useCanHover() {
+  return useSyncExternalStore(
+    subscribeHover,
+    () => window.matchMedia(HOVER_QUERY).matches,
+    () => false
+  );
+}
+
+// Card state machine: front <-> back.
+// - Hover devices: mouse enter -> back, mouse leave -> front.
+// - Touch devices: tap toggles (taps on links inside the card don't).
+// - Keyboard: focusing a link on the back flips to it; tabbing out flips to front.
 function ProjectCard({ project }: { project: Project }) {
   const [flipped, setFlipped] = useState(false);
   const canHover = useCanHover();
-  const hasImage = !!project.screenshot;
-  const isPortrait = hasImage && project.imgHeight! > project.imgWidth!;
+  const shot = project.screenshot;
 
   return (
     <div
       className="group perspective-[1000px] h-[420px] sm:h-[480px] cursor-pointer"
-      onClick={() => { if (!canHover) setFlipped((f) => !f); }}
+      data-state={flipped ? "back" : "front"}
+      onClick={(e) => {
+        if (canHover || (e.target as HTMLElement).closest("a")) return;
+        setFlipped((f) => !f);
+      }}
       onMouseEnter={() => { if (canHover) setFlipped(true); }}
       onMouseLeave={() => { if (canHover) setFlipped(false); }}
+      onFocus={(e) => { if (e.target.matches(":focus-visible")) setFlipped(true); }}
+      onBlur={(e) => {
+        const focusLeftCard = !e.currentTarget.contains(e.relatedTarget as Node | null);
+        if (focusLeftCard && !e.currentTarget.matches(":hover")) {
+          setFlipped(false);
+        }
+      }}
     >
       <div
         className="relative w-full h-full transition-transform duration-500 ease-out"
@@ -180,29 +196,22 @@ function ProjectCard({ project }: { project: Project }) {
           style={{ backfaceVisibility: "hidden" }}
         >
           <div className="flex-1 m-3 mb-0 rounded-xl overflow-hidden neu-inset flex items-center justify-center p-4">
-            {hasImage && isPortrait ? (
+            {shot && shot.height > shot.width ? (
               <PhoneMockup>
-                <Image
-                  src={project.screenshot!}
-                  alt={project.name}
-                  width={project.imgWidth!}
-                  height={project.imgHeight!}
-                  className="w-full h-full object-cover object-top"
-                  sizes="200px"
-                />
+                <Image src={shot.src} alt={`${project.name} screenshot`} width={shot.width} height={shot.height} className="w-full h-full object-cover object-top" sizes="200px" />
               </PhoneMockup>
-            ) : hasImage ? (
+            ) : shot ? (
               <BrowserMockup>
-                <Image
-                  src={project.screenshot!}
-                  alt={project.name}
-                  width={project.imgWidth!}
-                  height={project.imgHeight!}
-                  className="w-full h-auto"
-                  sizes="380px"
-                />
+                <Image src={shot.src} alt={`${project.name} screenshot`} width={shot.width} height={shot.height} className="w-full h-auto" sizes="380px" />
               </BrowserMockup>
-            ) : null}
+            ) : (
+              <span
+                className="font-display italic text-3xl opacity-60"
+                style={{ color: "var(--ucla-blue)" }}
+              >
+                {project.name}
+              </span>
+            )}
           </div>
           <div className="p-4 text-center">
             <h3
@@ -297,7 +306,7 @@ function ProjectCard({ project }: { project: Project }) {
 
 export default function ProjectsPage() {
   return (
-    <main className="max-w-[900px] mx-auto px-4 sm:px-6 pt-24 pb-16">
+    <main className="site-zoom max-w-[900px] mx-auto px-4 sm:px-6 pt-24 pb-16">
       <h1
         className="text-2xl sm:text-3xl font-display italic mb-8"
         style={{ color: "var(--ucla-blue)" }}
