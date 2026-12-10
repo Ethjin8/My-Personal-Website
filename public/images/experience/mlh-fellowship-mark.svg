@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" role="img" aria-label="MLH Fellowship">
+  <!-- MLH Fellowship mark, traced from the official banner (squares + gaps to scale, brand colors sampled) -->
+  <rect width="300" height="300" rx="64" fill="#1E539F"/>
+  <rect x="158.5" y="33.5" width="108" height="108" fill="#E2A121"/>
+  <rect x="33.5" y="158.5" width="108" height="108" fill="#FFCD6A"/>
+  <rect x="158.5" y="158.5" width="108" height="108" fill="#F8BA2B"/>
+</svg>
